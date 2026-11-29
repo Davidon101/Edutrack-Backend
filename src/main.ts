@@ -28,7 +28,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Behind Vercel / a reverse proxy, trust X-Forwarded-For so rate limiting sees the
+  // Behind a hosting platform's reverse proxy (Railway, Render, Vercel...), trust X-Forwarded-For so rate limiting sees the
   // real client IP instead of the proxy's (otherwise all users share one limit).
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   const config = app.get(ConfigService);

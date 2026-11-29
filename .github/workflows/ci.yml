@@ -1,0 +1,38 @@
+name: CI
+
+# Checks every pull request and every push to main. It does NOT deploy:
+# the hosting provider (Railway) builds and deploys from GitHub on its own, and
+# runs database migrations itself, so no deploy tokens or database passwords are
+# needed in GitHub secrets.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (also generates the Prisma client)
+        run: npm ci
+
+      - name: Validate Prisma schema
+        run: npx prisma validate
+        env:
+          DATABASE_URL: postgresql://user:pass@localhost:5432/ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Build Docker image
+        run: docker build -t edutrack-backend .
