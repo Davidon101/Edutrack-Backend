@@ -13,6 +13,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
+import * as Sentry from '@sentry/nestjs';
 
 /**
  * Filter that captures exceptions across the application lifecycle and structures
@@ -78,6 +79,13 @@ export class HttpExceptionFilter implements ExceptionFilter {
         `Unexpected error on ${request.method} ${request.url}`,
         exception instanceof Error ? exception.stack : String(exception),
       );
+    }
+
+    // Report server-side failures only. 4xx responses (bad input, wrong password,
+    // expired token...) are normal client errors and would just be noise. This is
+    // a no-op when Sentry is not initialised (no SENTRY_DSN).
+    if (status >= 500) {
+      Sentry.captureException(exception);
     }
 
     const body: Record<string, any> = {

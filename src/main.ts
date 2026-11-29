@@ -7,6 +7,8 @@
  * @created 1.0.0
  */
 
+// Must stay first: lets Sentry instrument other libraries before they load.
+import './instrument';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { RequestMethod, ValidationPipe, VersioningType } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
