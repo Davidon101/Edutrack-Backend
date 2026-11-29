@@ -12,6 +12,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { appConfig } from './common/config/app.config';
+import { validateEnv } from './common/config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -27,6 +28,7 @@ import { PromotionsModule } from './promotions/promotions.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AuditModule } from './audit/audit.module';
 import { FilesModule } from './files/files.module';
+import { MailModule } from './mail/mail.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
@@ -48,6 +50,7 @@ import { PrismaThrottlerStorage } from './common/throttler/prisma-throttler.stor
     ConfigModule.forRoot({
       isGlobal: true,
       load: [appConfig],
+      validate: validateEnv, // refuse to boot with missing/weak secrets
     }),
 
     // Rate limiting — 60 requests per minute per IP, counted in PostgreSQL so the
@@ -66,6 +69,9 @@ import { PrismaThrottlerStorage } from './common/throttler/prisma-throttler.stor
 
     // Database
     PrismaModule,
+
+    // Outbound email via Resend (password reset)
+    MailModule,
 
     // Feature modules
     AuthModule,

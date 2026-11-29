@@ -20,6 +20,11 @@ export interface AppConfiguration {
     maxFileSizeMb: number;
     uploadPath: string;
   };
+  mail: {
+    resendApiKey?: string;
+    from?: string;
+    resetUrl?: string;
+  };
   superAdmin: {
     email?: string;
     password?: string;
@@ -45,13 +50,13 @@ export interface AppConfiguration {
  */
 export const appConfig = (): AppConfiguration => ({
   port: parseInt(process.env.PORT || '3000', 10),
-  corsOrigins: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],
+  corsOrigins: process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean) || ['http://localhost:3000'],
 
   jwt: {
-    secret: process.env.JWT_SECRET || 'fallback-secret-change-in-production',
-    refreshSecret:
-      process.env.JWT_REFRESH_SECRET ||
-      'fallback-refresh-secret-change-in-production',
+    // No default values: validateEnv() (env.validation.ts) refuses to start
+    // without strong, distinct secrets.
+    secret: process.env.JWT_SECRET as string,
+    refreshSecret: process.env.JWT_REFRESH_SECRET as string,
     expiresIn: process.env.JWT_EXPIRES_IN || '15m',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
   },
@@ -59,6 +64,12 @@ export const appConfig = (): AppConfiguration => ({
   upload: {
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
     uploadPath: process.env.UPLOAD_PATH || './uploads',
+  },
+
+  mail: {
+    resendApiKey: process.env.RESEND_API_KEY,
+    from: process.env.MAIL_FROM,
+    resetUrl: process.env.RESET_PASSWORD_URL,
   },
 
   superAdmin: {
