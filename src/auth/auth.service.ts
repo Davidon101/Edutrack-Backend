@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { Role } from '@prisma/client';
 import { v4 as uuid } from 'uuid';
 import { PrismaService } from '../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import {
   RegisterSchoolDto,
   LoginDto,
@@ -48,6 +49,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private config: ConfigService,
+    private mail: MailService,
   ) {}
 
   /**
@@ -540,11 +542,8 @@ export class AuthService {
         data: { passwordResetToken: token, passwordResetExpiry: expiry },
       });
 
-      // TODO: Send email with reset link when email service is added
-      // For now, token is returned in development only
-      if (process.env.NODE_ENV === 'development') {
-        console.log(`[DEV] Password reset token for ${dto.email}: ${token}`);
-      }
+      // Awaited on purpose: serverless functions may freeze once the response is sent.
+      await this.mail.sendPasswordReset(user.email, user.fullName, token);
     }
 
     return {

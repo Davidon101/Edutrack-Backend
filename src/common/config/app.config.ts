@@ -20,6 +20,14 @@ export interface AppConfiguration {
     maxFileSizeMb: number;
     uploadPath: string;
   };
+  mail: {
+    host?: string;
+    port: number;
+    user?: string;
+    pass?: string;
+    from: string;
+    resetUrl?: string;
+  };
   superAdmin: {
     email?: string;
     password?: string;
@@ -45,7 +53,7 @@ export interface AppConfiguration {
  */
 export const appConfig = (): AppConfiguration => ({
   port: parseInt(process.env.PORT || '3000', 10),
-  corsOrigins: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'],
+  corsOrigins: process.env.CORS_ORIGINS?.split(',').map((o) => o.trim()).filter(Boolean) || ['http://localhost:3000'],
 
   jwt: {
     secret: process.env.JWT_SECRET || 'fallback-secret-change-in-production',
@@ -59,6 +67,15 @@ export const appConfig = (): AppConfiguration => ({
   upload: {
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
     uploadPath: process.env.UPLOAD_PATH || './uploads',
+  },
+
+  mail: {
+    host: process.env.SMTP_HOST,
+    port: parseInt(process.env.SMTP_PORT || '587', 10),
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+    from: process.env.MAIL_FROM || 'EduTrack AI <no-reply@dragks.com>',
+    resetUrl: process.env.RESET_PASSWORD_URL,
   },
 
   superAdmin: {

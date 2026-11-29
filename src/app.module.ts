@@ -27,6 +27,7 @@ import { PromotionsModule } from './promotions/promotions.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AuditModule } from './audit/audit.module';
 import { FilesModule } from './files/files.module';
+import { MailModule } from './mail/mail.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
@@ -66,6 +67,9 @@ import { PrismaThrottlerStorage } from './common/throttler/prisma-throttler.stor
 
     // Database
     PrismaModule,
+
+    // Outbound email (password reset)
+    MailModule,
 
     // Feature modules
     AuthModule,
