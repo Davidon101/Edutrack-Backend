@@ -169,10 +169,10 @@ export class FilesController {
     @CurrentUser() user: JwtPayload,
     @Res() res: Response,
   ) {
-    const filePath = await this.filesService.getErrorReport(
+    const report = await this.filesService.getErrorReport(
       id,
       user.schoolId!,
     );
-    res.download(filePath, 'import-errors.csv');
+    res.type('text/csv').attachment('import-errors.csv').send(report);
   }
 }

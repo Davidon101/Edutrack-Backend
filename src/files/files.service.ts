@@ -8,7 +8,7 @@
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import * as fs from 'fs';
+import { StorageService } from '../storage/storage.service';
 
 /**
  * Service managing metadata records for CSV uploads and import error reports.
@@ -21,7 +21,10 @@ export class FilesService {
    *
    * @param {PrismaService} prisma - Prisma database access service
    */
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+  ) {}
 
   /**
    * Retrieve paginated history of past CSV bulk import operations for a school.
@@ -61,29 +64,33 @@ export class FilesService {
   }
 
   /**
-   * Locate and return the filepath of the generated CSV error report for a partial/failed import.
+   * Fetch the CSV error report for a partial/failed import from object storage.
    *
    * @async
    * @function getErrorReport
    *
    * @param {string} fileId - UUID of the import file record
    * @param {string} schoolId - UUID of the school
-   * @returns {Promise<string>} Filesystem path of the error report CSV
+   * @returns {Promise<Buffer>} Contents of the error report CSV
    *
    * @throws {NotFoundException} When import record does not exist or error file is absent
    *
    * @example
-   * const filePath = await filesService.getErrorReport('file-uuid', 'school-uuid');
-   * // Returns: "/tmp/imports/errors-uuid.csv"
+   * const csv = await filesService.getErrorReport('file-uuid', 'school-uuid');
+   * // Returns a Buffer with the CSV contents
    */
   async getErrorReport(fileId: string, schoolId: string) {
     const file = await this.prisma.file.findFirst({
       where: { id: fileId, schoolId },
     });
     if (!file) throw new NotFoundException('Import record not found');
-    if (!file.errorPath || !fs.existsSync(file.errorPath)) {
+    if (!file.errorPath) {
       throw new NotFoundException('No error report available for this import');
     }
-    return file.errorPath;
+    const report = await this.storage.get(file.errorPath);
+    if (!report) {
+      throw new NotFoundException('No error report available for this import');
+    }
+    return report;
   }
 }

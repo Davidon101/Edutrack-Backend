@@ -28,8 +28,10 @@ export class TeacherCsvController {
   @Get('template')
   @ApiOperation({ summary: 'Download blank teacher CSV template' })
   downloadTemplate(@Res() res: Response) {
-    const filePath = this.teacherCsvService.getTemplatePath();
-    res.download(filePath, 'teacher-template.csv');
+    res
+      .type('text/csv')
+      .attachment('teacher-template.csv')
+      .send(this.teacherCsvService.getTemplateCsv());
   }
 
   @Post('upload')

@@ -573,7 +573,7 @@ model File {
   totalRows   Int?
   successRows Int?
   failedRows  Int?
-  errorPath   String? // Path to downloadable error CSV
+  errorPath   String? // Object-storage key of the downloadable error CSV (not a local path)
   createdAt   DateTime     @default(now())
 
   @@map("files")

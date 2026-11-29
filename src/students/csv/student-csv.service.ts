@@ -5,14 +5,13 @@
  * @module students/csv/student-csv.service
  */
 
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StudentsService } from '../students.service';
 import { Gender } from '@prisma/client';
 import { v4 as uuid } from 'uuid';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
+import { StorageService } from '../../storage/storage.service';
+import { toCsv } from '../../common/utils/csv.util';
 
 /**
  * Representation of a parsed CSV row for student bulk upload.
@@ -44,36 +43,31 @@ export class StudentCsvService {
    * @param prisma - Prisma database client.
    * @param studentsService - Service executing student creation.
    */
+  private readonly logger = new Logger(StudentCsvService.name);
+
   constructor(
     private prisma: PrismaService,
     private studentsService: StudentsService,
+    private storage: StorageService,
   ) {}
 
   /**
-   * Generates or fetches the standard CSV template file on the temporary filesystem.
+   * Returns the standard student CSV template as text (generated in memory, nothing is written to disk).
    *
    * Note: The `studentId` column is omitted because it is always auto-generated.
    *
-   * @returns {string} Absolute path to the student CSV template.
+   * @returns {string} CSV text of the template.
    *
    * @example
    * ```ts
-   * const path = studentCsvService.getTemplatePath();
+   * const csv = studentCsvService.getTemplateCsv();
    * ```
    */
-  public getTemplatePath(): string {
-    const dir = path.join(os.tmpdir(), 'templates');
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const filePath = path.join(dir, 'student-template.csv');
-    if (!fs.existsSync(filePath)) {
-      // Note: studentId column is intentionally absent — it is always auto-generated
-      fs.writeFileSync(
-        filePath,
-        'fullName,gender,dateOfBirth,className,admissionNumber\n' +
-          'David John Okafor,MALE,2015-04-10,Primary 4 Gold,BFA/ADM/2025/001\n',
-      );
-    }
-    return filePath;
+  public getTemplateCsv(): string {
+    return toCsv(
+      ['fullName', 'gender', 'dateOfBirth', 'className', 'admissionNumber'],
+      [['David John Okafor', 'MALE', '2015-04-10', 'Primary 4 Gold', 'BFA/ADM/2025/001']],
+    );
   }
 
   /**
@@ -308,9 +302,21 @@ export class StudentCsvService {
           : 'PARTIALLY_COMPLETED';
 
     if (preview.fileId) {
+      const errorPath =
+        totalFailed > 0
+          ? await this.saveErrorReport(schoolId, preview.fileId, [
+              ...errorRows,
+              ...runtimeFailed,
+            ])
+          : undefined;
       await this.prisma.file.update({
         where: { id: preview.fileId },
-        data: { status, successRows: created, failedRows: totalFailed },
+        data: {
+          status,
+          successRows: created,
+          failedRows: totalFailed,
+          ...(errorPath && { errorPath }),
+        },
       });
     }
 
@@ -338,5 +344,41 @@ export class StudentCsvService {
       },
       message: `Import complete. ${created} students created.`,
     };
+  }
+
+  /**
+   * Saves a CSV of the rows that failed validation or import to object storage.
+   * Never throws: if storage is unavailable the import still succeeds, just
+   * without a downloadable error report.
+   *
+   * @param schoolId - School UUID (used in the storage key)
+   * @param fileId - Import record UUID (used in the storage key)
+   * @param failed - Rows that failed, each with a `reason`
+   * @returns The storage key, or `undefined` if nothing was saved
+   */
+  private async saveErrorReport(
+    schoolId: string,
+    fileId: string,
+    failed: StudentCsvRow[],
+  ): Promise<string | undefined> {
+    if (!this.storage.isConfigured) return undefined;
+    const key = `error-reports/${schoolId}/${fileId}.csv`;
+    try {
+      await this.storage.put(
+        key,
+        toCsv(
+          ['row', 'fullName', 'gender', 'dateOfBirth', 'className', 'admissionNumber', 'reason'],
+          failed.map((r) => [r.rowNumber, r.fullName, r.gender, r.dateOfBirth, r.className, r.admissionNumber, r.reason]),
+        ),
+        'text/csv',
+      );
+      return key;
+    } catch (err) {
+      this.logger.error(
+        `Could not save error report for import ${fileId}`,
+        err instanceof Error ? err.stack : String(err),
+      );
+      return undefined;
+    }
   }
 }

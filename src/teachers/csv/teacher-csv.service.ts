@@ -1,10 +1,9 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TeachersService } from '../teachers.service';
 import { v4 as uuid } from 'uuid';
-import * as fs from 'fs';
-import * as path from 'path';
-import * as os from 'os';
+import { StorageService } from '../../storage/storage.service';
+import { toCsv } from '../../common/utils/csv.util';
 
 export interface TeacherCsvRow {
   rowNumber: number;
@@ -23,24 +22,20 @@ const PREVIEW_TTL_MS = 30 * 60 * 1000;
 
 @Injectable()
 export class TeacherCsvService {
+  private readonly logger = new Logger(TeacherCsvService.name);
+
   constructor(
     private prisma: PrismaService,
     private teachersService: TeachersService,
+    private storage: StorageService,
   ) {}
 
   // ── Download CSV template ──────────────────────────────────────────
-  public getTemplatePath(): string {
-    const dir = path.join(os.tmpdir(), 'templates');
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const filePath = path.join(dir, 'teacher-template.csv');
-    if (!fs.existsSync(filePath)) {
-      fs.writeFileSync(
-        filePath,
-        'fullName,phone,email,qualification,specialization,joinDate\n' +
-          'Mr. John Adeyemi,08012345678,john@school.com,B.Ed,Mathematics,2024-09-01\n',
-      );
-    }
-    return filePath;
+  public getTemplateCsv(): string {
+    return toCsv(
+      ['fullName', 'phone', 'email', 'qualification', 'specialization', 'joinDate'],
+      [['Mr. John Adeyemi', '08012345678', 'john@school.com', 'B.Ed', 'Mathematics', '2024-09-01']],
+    );
   }
 
   // ── Upload CSV → parse → return preview ───────────────────────────
@@ -205,9 +200,21 @@ export class TeacherCsvService {
           : 'PARTIALLY_COMPLETED';
 
     if (preview.fileId) {
+      const errorPath =
+        totalFailed > 0
+          ? await this.saveErrorReport(schoolId, preview.fileId, [
+              ...errorRows,
+              ...runtimeFailed,
+            ])
+          : undefined;
       await this.prisma.file.update({
         where: { id: preview.fileId },
-        data: { status, successRows: created, failedRows: totalFailed },
+        data: {
+          status,
+          successRows: created,
+          failedRows: totalFailed,
+          ...(errorPath && { errorPath }),
+        },
       });
     }
 
@@ -229,5 +236,41 @@ export class TeacherCsvService {
       },
       message: `Import complete. ${created} teachers created.`,
     };
+  }
+
+  /**
+   * Saves a CSV of the rows that failed validation or import to object storage.
+   * Never throws: if storage is unavailable the import still succeeds, just
+   * without a downloadable error report.
+   *
+   * @param schoolId - School UUID (used in the storage key)
+   * @param fileId - Import record UUID (used in the storage key)
+   * @param failed - Rows that failed, each with a `reason`
+   * @returns The storage key, or `undefined` if nothing was saved
+   */
+  private async saveErrorReport(
+    schoolId: string,
+    fileId: string,
+    failed: TeacherCsvRow[],
+  ): Promise<string | undefined> {
+    if (!this.storage.isConfigured) return undefined;
+    const key = `error-reports/${schoolId}/${fileId}.csv`;
+    try {
+      await this.storage.put(
+        key,
+        toCsv(
+          ['row', 'fullName', 'phone', 'email', 'qualification', 'specialization', 'joinDate', 'reason'],
+          failed.map((r) => [r.rowNumber, r.fullName, r.phone, r.email, r.qualification, r.specialization, r.joinDate, r.reason]),
+        ),
+        'text/csv',
+      );
+      return key;
+    } catch (err) {
+      this.logger.error(
+        `Could not save error report for import ${fileId}`,
+        err instanceof Error ? err.stack : String(err),
+      );
+      return undefined;
+    }
   }
 }

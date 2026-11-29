@@ -18,7 +18,14 @@ export interface AppConfiguration {
   };
   upload: {
     maxFileSizeMb: number;
-    uploadPath: string;
+  };
+  storage: {
+    bucket?: string;
+    region: string;
+    endpoint?: string;
+    accessKeyId?: string;
+    secretAccessKey?: string;
+    forcePathStyle: boolean;
   };
   mail: {
     resendApiKey?: string;
@@ -63,7 +70,16 @@ export const appConfig = (): AppConfiguration => ({
 
   upload: {
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB || '10', 10),
-    uploadPath: process.env.UPLOAD_PATH || './uploads',
+  },
+
+  // S3-compatible object storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO...)
+  storage: {
+    bucket: process.env.STORAGE_BUCKET,
+    region: process.env.STORAGE_REGION || 'auto',
+    endpoint: process.env.STORAGE_ENDPOINT,
+    accessKeyId: process.env.STORAGE_ACCESS_KEY_ID,
+    secretAccessKey: process.env.STORAGE_SECRET_ACCESS_KEY,
+    forcePathStyle: process.env.STORAGE_FORCE_PATH_STYLE === 'true',
   },
 
   mail: {

@@ -93,8 +93,10 @@ export class StudentCsvController {
     description: 'Forbidden. Requires ADMIN role.',
   })
   downloadTemplate(@Res() res: Response) {
-    const filePath = this.studentCsvService.getTemplatePath();
-    res.download(filePath, 'student-template.csv');
+    res
+      .type('text/csv')
+      .attachment('student-template.csv')
+      .send(this.studentCsvService.getTemplateCsv());
   }
 
   /**

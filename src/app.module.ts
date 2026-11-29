@@ -29,6 +29,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { AuditModule } from './audit/audit.module';
 import { FilesModule } from './files/files.module';
 import { MailModule } from './mail/mail.module';
+import { StorageModule } from './storage/storage.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaService } from './prisma/prisma.service';
@@ -72,6 +73,9 @@ import { PrismaThrottlerStorage } from './common/throttler/prisma-throttler.stor
 
     // Outbound email via Resend (password reset)
     MailModule,
+
+    // S3-compatible object storage (import error reports)
+    StorageModule,
 
     // Feature modules
     AuthModule,
